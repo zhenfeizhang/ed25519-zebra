@@ -162,23 +162,33 @@ pub fn generate_half_size_scalars(h: &Scalar) -> (Scalar, Scalar, bool) {
     let tau = i128_to_scalar(tau_i128);
 
     // Check if rho is negative
-    let rho_is_negative = rho_i256 < I256::ZERO;
+    let rho_is_negative = rho_i256.is_negative();
+    let tau_is_negative = tau_i128.is_negative();
+
+    let (rho, tau, flip_h) = match (rho_is_negative, tau_is_negative) {
+        (true, true) => (-rho, -tau, false),
+        (true, false) => (-rho, tau, true),
+        (false, true) => (rho, -tau, true),
+        (false, false) => (rho, tau, false),
+    };
 
     // Verify the relationship rho = tau * h (mod ell)
     #[cfg(debug_assertions)]
     {
         let computed_rho = tau * h;
-        if rho != computed_rho {
-            println!("WARNING: rho != tau * h");
+        // if rho != computed_rho {
+            // println!("WARNING: rho != tau * h");
+            // println!("  rho = {:?}", rho);
+            // println!("  tau * h = {:?}", computed_rho);
             println!("  rho = {:?}", rho);
-            println!("  tau * h = {:?}", computed_rho);
-            println!("  rho_i256 = {:?}", rho_i256);
-            println!("  tau_i128 = {:?}", tau_i128);
-            println!("  rho_is_negative = {}", rho_is_negative);
-        }
+            println!("  tau = {:?}", tau);
+            // println!("  rho_is_negative = {}", rho_is_negative);
+            // println!("  tau_is_negative = {}", tau_is_negative);
+        // }
     }
 
-    (rho, tau, rho_is_negative)
+
+    (rho, tau, flip_h)
 }
 
 #[cfg(test)]
@@ -219,10 +229,11 @@ mod tests {
             };
 
             // Now convert to Scalars and verify the equation
-            let (rho, tau, _) = generate_half_size_scalars(&h);
+            let (rho, tau, flip) = generate_half_size_scalars(&h);
 
             // Verify that rho = tau * h (mod ell)
             let computed_rho = tau * h;
+            let computed_rho = if flip { -computed_rho } else { computed_rho };
             assert_eq!(rho, computed_rho, "rho should equal tau * h");
 
             // Check that they are non-zero
